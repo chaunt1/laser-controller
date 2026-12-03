@@ -139,6 +139,25 @@ class TestRhothorSDK(unittest.TestCase):
         # All outputs must be safe OFF after emission test
         self.assertEqual(self.galvo.get_io() & 0x7F, 0x00)
 
+        # Verify Latch pulse returns IO5 (bit 4) to LOW (0)
+        self.galvo.send_latch_pulse(pin_bit=4)
+        self.assertEqual(self.galvo.get_io() & (1 << 4), 0)
+
+        # Verify list_open(1, enable_laser_io=True) enables IO4 (EE), IO6 (Gate), IO7 (Sync)
+        # while keeping IO5 (Latch) strictly LOW (0)
+        self.galvo.list_open(LIST_START, enable_laser_io=True)
+        io_state = self.galvo.get_io()
+        self.assertTrue(io_state & (1 << 3))   # IO4 (Pin 18 EE/MO) HIGH
+        self.assertFalse(io_state & (1 << 4))  # IO5 (Pin 9 Latch) MUST BE LOW!
+        self.assertTrue(io_state & (1 << 5))   # IO6 (Pin 19 Gate) HIGH
+        self.assertTrue(io_state & (1 << 6))   # IO7 (Pin 20 Sync) HIGH
+        self.galvo.list_close()
+
+        # Verify list_open(1, enable_laser_io=False) keeps all laser IOs LOW (Red Frame / Motion Test)
+        self.galvo.list_open(LIST_START, enable_laser_io=False)
+        self.assertEqual(self.galvo.get_io() & 0x78, 0x00)
+        self.galvo.list_close()
+
     def test_auto_device_discovery(self):
         # Test get_available_devices
         devs = self.galvo.get_available_devices()

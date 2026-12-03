@@ -585,7 +585,7 @@ class ConnectionTab(QWidget):
             ms = getattr(self.controller, "max_speed", 2000.0)
             test_mark = min(800.0, ms * 0.5) if ms > 0 else 800.0
             test_jump = min(1500.0, ms * 0.75) if ms > 0 else 1500.0
-            self.controller.list_open(1)
+            self.controller.list_open(1, enable_laser_io=False)
             self.controller.set_speed(mark_speed=test_mark, jump_speed=test_jump)
             self.controller.jump_to(0.0, 0.0)
             self.controller.list_close()
@@ -630,7 +630,7 @@ class ConnectionTab(QWidget):
 
         try:
             ms = getattr(self.controller, "max_speed", 2000.0)
-            self.controller.list_open(1)
+            self.controller.list_open(1, enable_laser_io=False)
             self.controller.set_speed(mark_speed=min(800.0, ms * 0.5), jump_speed=min(1500.0, ms * 0.75))
             self.controller.jump_to(0.0, 0.0)
             self.controller.list_close()
@@ -654,7 +654,7 @@ class ConnectionTab(QWidget):
 
         try:
             ms = getattr(self.controller, "max_speed", 2000.0)
-            self.controller.list_open(1)
+            self.controller.list_open(1, enable_laser_io=False)
             self.controller.set_speed(mark_speed=min(1200.0, ms * 0.6), jump_speed=min(1500.0, ms * 0.75))
             # Move around contour with laser OFF (move_to uses mark speed with gate OFF)
             self.controller.jump_to(-hs, -hs)
@@ -682,7 +682,7 @@ class ConnectionTab(QWidget):
 
         try:
             ms = getattr(self.controller, "max_speed", 2000.0)
-            self.controller.list_open(1)
+            self.controller.list_open(1, enable_laser_io=False)
             self.controller.set_speed(mark_speed=min(1200.0, ms * 0.6), jump_speed=min(1500.0, ms * 0.75))
             for r in [10.0, 20.0, 30.0, 40.0]:
                 self.controller.jump_to(-r, 0.0)
@@ -704,7 +704,7 @@ class ConnectionTab(QWidget):
 
         try:
             ms = getattr(self.controller, "max_speed", 2000.0)
-            self.controller.list_open(1)
+            self.controller.list_open(1, enable_laser_io=False)
             self.controller.set_speed(mark_speed=min(1200.0, ms * 0.6), jump_speed=min(1500.0, ms * 0.75))
             self.controller.jump_to(-20.0, 0.0)
             self.controller.move_to(20.0, 0.0)
@@ -733,7 +733,7 @@ class ConnectionTab(QWidget):
 
         try:
             ms = getattr(self.controller, "max_speed", 2000.0)
-            self.controller.list_open(1)
+            self.controller.list_open(1, enable_laser_io=False)
             self.controller.set_speed(mark_speed=min(1200.0, ms * 0.6), jump_speed=min(1500.0, ms * 0.75))
             for stroke in strokes:
                 p1, p2 = stroke[0], stroke[1]
@@ -791,7 +791,7 @@ class ConnectionTab(QWidget):
         try:
             b = self._current_frame_bbox
             spd = float(self.spin_frame_speed.value())
-            self.controller.list_open(1)
+            self.controller.list_open(1, enable_laser_io=False)
             self.controller.set_speed(mark_speed=spd, jump_speed=spd)
             self.controller.jump_to(b["min_x"], b["min_y"])
             self.controller.move_to(b["max_x"], b["min_y"])
@@ -823,7 +823,7 @@ class ConnectionTab(QWidget):
 
         try:
             ms = getattr(self.controller, "max_speed", 2000.0)
-            self.controller.list_open(1)
+            self.controller.list_open(1, enable_laser_io=False)
             self.controller.set_speed(mark_speed=min(800.0, ms * 0.5), jump_speed=min(1500.0, ms * 0.75))
             self.controller.jump_to(self.jog_x, self.jog_y)
             self.controller.list_close()

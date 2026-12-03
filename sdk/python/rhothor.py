@@ -616,10 +616,10 @@ class RhothorController:
           1: IO1 (Pins 1/14)
           2: IO2 (Pins 2/15)
           3: IO3 (Pins 3/16)
-          4: IO4 (Pins 4/17)
-          5: IO5 (Pins 5/18)
-          6: IO6 (Pins 6/19)
-          7: IO7 (Pins 7/20)
+          4: IO4 (Pins 4/17 -> Laser Pin 18 EE/MO)
+          5: IO5 (Pins 5/18 -> Laser Pin 9 Latch Clock, pulse only)
+          6: IO6 (Pins 6/19 -> Laser Pin 19 Emission Gate / Modulation)
+          7: IO7 (Pins 7/20 -> Laser Pin 20 Sync / PRR)
         state: True for HIGH, False for LOW.
         """
         if not (1 <= port_nr <= 7):
@@ -682,14 +682,22 @@ class RhothorController:
 
     # --- List Management ---
 
-    def list_open(self, mode: int = LIST_START):
+    def list_open(self, mode: int = LIST_START, enable_laser_io: bool = True):
         """
         Opens a command list (LIST_START=1, AUTO_START=2, AUTO_REPEAT=3).
         Automatically flushes configured speeds, delays, offsets, matrix, and oscillators.
         Includes self-healing recovery if DSP state machine was desynced (ERR_DATA 13).
+        enable_laser_io: When True (default for marking), enables IO4 (Pin 18 EE/MO),
+                         IO6 (Pin 19 Gate), and IO7 (Pin 20 Sync/PRR), while keeping
+                         IO5 (Pin 9 Latch) strictly LOW (0V). When False (Red Frame /
+                         Laser-OFF motion tests), keeps all 4 laser I/O channels LOW (0V).
         """
         if self.simulate:
             res = self.sim.list_open(mode)
+            if res == ERR_OK and hasattr(self.sim, "set_io"):
+                laser_mask = (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6)  # IO4..IO7 (0x78 = 120)
+                laser_val = ((1 << 3) | (1 << 5) | (1 << 6)) if enable_laser_io else 0  # IO4, IO6, IO7 (0x68 = 104), IO5=0
+                self.sim.set_io(laser_val, laser_mask)
         else:
             res = self.native.dll.rtListOpen(ctypes.c_long(mode))
             if res == ERR_DATA:
@@ -779,11 +787,17 @@ class RhothorController:
                 if res != ERR_OK:
                     raise RhothorError(res, f"rtSetOscillator({osc_nr})")
 
-            # Enable Fiber Laser IO outputs in the DSP list command stream:
-            # Bit 4 (IO5 - Latch Pin 9), Bit 5 (IO6 - Gate Pin 19), Bit 6 (IO7 - Sync/PRR Pin 20)
-            # 112 = 16 (IO5) + 32 (IO6) + 64 (IO7) = 0x70
+            # Configure Fiber Laser IO outputs in the DSP list command stream:
+            # Bit 3 (IO4 - Pin 18 EE/MO): HIGH during marking, LOW when idle/stopped
+            # Bit 4 (IO5 - Pin 9 Latch):  ALWAYS LOW (0V) during marking! (Only pulsed briefly before marking)
+            # Bit 5 (IO6 - Pin 19 Gate):  HIGH during marking
+            # Bit 6 (IO7 - Pin 20 Sync):  HIGH during marking (Oscillator 3)
+            # Mask = 8 + 16 + 32 + 64 = 120 (0x78)
+            # Value (enable_laser_io=True) = 8 + 32 + 64 = 104 (0x68) -> IO4=1, IO5=0, IO6=1, IO7=1
+            laser_mask = (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6)
+            laser_val = ((1 << 3) | (1 << 5) | (1 << 6)) if enable_laser_io else 0
             try:
-                self.native.dll.rtSetIO(ctypes.c_long(112), ctypes.c_long(112))
+                self.native.dll.rtSetIO(ctypes.c_long(laser_val), ctypes.c_long(laser_mask))
             except Exception:
                 pass
 
@@ -800,22 +814,35 @@ class RhothorController:
 
     def test_laser_emission(self, duration_s: float = 1.0, frequency_khz: float = 50.0, pulse_width_us: float = 3.0):
         """
-        Fires a brief continuous emission test sequence according to the Fiber Laser pinout:
-        1. Emits Latch pulse on IO5 (Pin 5/18 -> Laser Pin 9) to lock power setting.
+        Fires a brief continuous emission test sequence according to the 4-channel Fiber Laser pinout:
+        1. Emits a short Latch pulse (0V -> +5V -> 0V) on IO5 (Pin 5/18 -> Laser Pin 9) to lock power setting,
+           then keeps IO5 at 0V.
         2. Configures Oscillator 3 on IO7 (Pin 7/20 -> Laser Pin 20 Sync/PRR).
-        3. Drives IO6 (Pin 6/19 -> Laser Pin 19 Gate) and IO7 HIGH for duration_s.
-        4. Turns all outputs OFF safely.
+        3. Drives IO4 (Pin 4/17 -> Laser Pin 18 EE/MO) HIGH to enable Master Oscillator,
+           then drives IO6 (Pin 6/19 -> Laser Pin 19 Gate) and IO7 HIGH for duration_s.
+        4. Turns all outputs (IO4, IO5, IO6, IO7) OFF (0V) safely.
         """
         import time
+        # Step 1: Short Latch pulse on IO5 (0V -> +5V -> 0V)
         self.send_latch_pulse(pin_bit=4)
         time.sleep(0.01)
+
+        # Step 2: Configure PRR on Oscillator 3 (IO7)
         self.set_laser_frequency(frequency_khz, pulse_width_us)
-        # Drive IO6 (Gate) and IO7 (Sync) HIGH
-        mask = (1 << 5) | (1 << 6)  # Bit 5 (IO6), Bit 6 (IO7)
-        self.set_io(value=mask, mask=mask)
+
+        # Step 3: Drive IO4 (EE/MO Pin 18) HIGH first, then IO6 (Gate Pin 19) and IO7 (Sync Pin 20) HIGH
+        # Keep IO5 (Latch Pin 9) strictly LOW (0V)
+        ee_mask = (1 << 3)
+        self.set_io(value=ee_mask, mask=ee_mask | (1 << 4))
+        time.sleep(0.01)
+
+        active_mask = (1 << 3) | (1 << 5) | (1 << 6)  # IO4, IO6, IO7
+        full_mask = active_mask | (1 << 4)            # IO4, IO5, IO6, IO7
+        self.set_io(value=active_mask, mask=full_mask)
         time.sleep(duration_s)
-        # Turn OFF
-        self.set_io(value=0, mask=mask)
+
+        # Step 4: Safely turn OFF IO4, IO5, IO6, IO7 (pulls both Pin 18 EE and Pin 19 EM LOW)
+        self.set_io(value=0, mask=full_mask)
 
     def list_close(self):
         """Closes and dispatches the command list for execution."""

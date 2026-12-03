@@ -53,8 +53,8 @@ IO_PORT_DEFS = [
         "pin_neg": 4,
         "pin_pos": 17,
         "name": "IO4",
-        "desc": "Tín hiệu số vi sai RS-485 (Trở 100Ω)",
-        "role": "General Digital I/O 4"
+        "desc": "Laser EE/MO Pin 18 (Trở 100Ω)",
+        "role": "Laser Emission Enable / MO (Pin 18)"
     },
     {
         "port": 5,
@@ -62,8 +62,8 @@ IO_PORT_DEFS = [
         "pin_neg": 5,
         "pin_pos": 18,
         "name": "IO5",
-        "desc": "Laser Latch Pin 9 / Dao động 1 (Ko trở)",
-        "role": "Laser Power Latch / Osc 1"
+        "desc": "Xung Latch Pin 9 (0V->5V->0V) / Osc 1 (Ko trở)",
+        "role": "Laser Power Latch Pulse / Osc 1"
     },
     {
         "port": 6,
@@ -441,7 +441,7 @@ class IOTriggerTab(QWidget):
         self.btn_send_latch.clicked.connect(self.send_latch_pulse_ui)
         fiber_layout.addWidget(self.btn_send_latch, 0, 0)
 
-        self.btn_test_3ch = QPushButton("🔥 TEST ĐỒNG BỘ 3 KÊNH (LATCH 9 -> GATE 19 + SYNC 20 2s)")
+        self.btn_test_3ch = QPushButton("🔥 TEST ĐỒNG BỘ 4 KÊNH (LATCH 9 -> EE 18 + GATE 19 + SYNC 20 2s)")
         self.btn_test_3ch.setStyleSheet("""
             QPushButton {
                 background-color: #b45309;
@@ -791,21 +791,25 @@ class IOTriggerTab(QWidget):
             QMessageBox.critical(self, "Lỗi Phát Xung", f"Không thể gửi xung Latch:\n{e}")
 
     def test_fiber_3channel_sync(self):
-        """Tests the exact 3-channel Fiber Laser sequence: Latch (IO5) -> Gate (IO6) & Sync (IO7)."""
+        """Tests the exact 4-channel Fiber Laser sequence: Latch Pulse (IO5) -> EE/MO (IO4) + Gate (IO6) + Sync (IO7)."""
         try:
-            self.log_message.emit("⚡ Bắt đầu test đồng bộ 3 kênh Fiber Laser theo sơ đồ...")
-            # Step 1: Latch pulse on IO5 (Pin 5/18) -> Laser Pin 9
+            self.log_message.emit("⚡ Bắt đầu test đồng bộ 4 kênh Fiber Laser theo sơ đồ...")
+            # Step 1: Short Latch pulse (0V -> +5V -> 0V) on IO5 (Pin 5/18) -> Laser Pin 9
             self.controller.send_latch_pulse(pin_bit=4)
-            self.log_message.emit("1. Đã phát xung Latch trên IO5 (Pin 5/18 -> Pin 9 Laser).")
+            self.log_message.emit("1. Đã phát xung Latch ngắn (0V->+5V->0V) trên IO5 (Pin 5/18 -> Pin 9 Laser), sau đó hạ về 0V.")
             # Step 2: Set Oscillator 3 for IO7 (50 kHz)
             if hasattr(self.controller, "set_laser_frequency"):
                 self.controller.set_laser_frequency(50.0, 3.0)
-            # Step 3: Turn ON IO6 (Pin 6/19 -> Pin 19 Gate) and IO7 (Pin 7/20 -> Pin 20 Sync) for 2s
-            mask = (1 << 5) | (1 << 6)
-            self.controller.set_io(value=mask, mask=mask)
+            # Step 3: Turn ON IO4 (Pin 4/17 -> Pin 18 EE/MO), then IO6 (Pin 6/19 -> Pin 19 Gate) and IO7 (Pin 7/20 -> Pin 20 Sync) for 2s
+            # Keep IO5 (Pin 9 Latch) strictly LOW (0V)!
+            ee_mask = (1 << 3)
+            self.controller.set_io(value=ee_mask, mask=ee_mask | (1 << 4))
+            active_mask = (1 << 3) | (1 << 5) | (1 << 6)  # IO4, IO6, IO7
+            full_mask = active_mask | (1 << 4)            # IO4, IO5, IO6, IO7
+            self.controller.set_io(value=active_mask, mask=full_mask)
             self.btn_test_3ch.setEnabled(False)
             self.btn_test_3ch.setText("⏳ ĐANG PHÁT TIA TEST (2s)...")
-            self.log_message.emit("2. Đang BẬT IO6 (Gate) và IO7 (Sync 50kHz) trong 2.0s...")
+            self.log_message.emit("2. Đang BẬT IO4 (EE/MO Pin 18), IO6 (Gate Pin 19) và IO7 (Sync 50kHz Pin 20) trong 2.0s (IO5 giữ 0V)...")
 
             # Use single shot timer to turn off after 2s without blocking GUI
             QTimer.singleShot(2000, self._on_finish_fiber_test)
@@ -814,18 +818,19 @@ class IOTriggerTab(QWidget):
 
     def _on_finish_fiber_test(self):
         try:
-            mask = (1 << 5) | (1 << 6)
-            self.controller.set_io(value=0, mask=mask)
+            full_mask = (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6)  # IO4, IO5, IO6, IO7
+            self.controller.set_io(value=0, mask=full_mask)
             self.btn_test_3ch.setEnabled(True)
-            self.btn_test_3ch.setText("🔥 TEST ĐỒNG BỘ 3 KÊNH (LATCH 9 -> GATE 19 + SYNC 20 2s)")
-            self.log_message.emit("3. Đã TẮT IO6 và IO7. Hoàn tất chu trình test đồng bộ 3 kênh!")
+            self.btn_test_3ch.setText("🔥 TEST ĐỒNG BỘ 4 KÊNH (LATCH 9 -> EE 18 + GATE 19 + SYNC 20 2s)")
+            self.log_message.emit("3. Đã TẮT IO4 (EE/MO), IO6 (Gate) và IO7 (Sync). Hoàn tất chu trình test đồng bộ 4 kênh!")
             QMessageBox.information(
-                self, "Hoàn Tất Test Đồng Bộ 3 Kênh",
-                "Đã hoàn thành chu trình test theo đúng sơ đồ nối dây của bạn:\n\n"
-                "1. IO5 (Chân 5/18): Đã phát xung Latch chốt công suất tới Pin 9 Laser.\n"
-                "2. IO6 (Chân 6/19): Đã bật tín hiệu Mở Tia (Emission Gate) tới Pin 19 Laser trong 2s.\n"
-                "3. IO7 (Chân 7/20): Đã kích xung tần số 50 kHz (Sync/PRR) tới Pin 20 Laser trong 2s.\n\n"
-                "Nếu nguồn laser đã bật MO và cấp 5V chân 23 (Interlock), laser sẽ phát tia chuẩn xác!"
+                self, "Hoàn Tất Test Đồng Bộ 4 Kênh",
+                "Đã hoàn thành chu trình test theo đúng sơ đồ nối dây mới:\n\n"
+                "1. IO5 (Chân 5/18): Đã nháy 1 xung Latch ngắn (0V->+5V->0V) tới Pin 9 Laser và trả về 0V ngay.\n"
+                "2. IO4 (Chân 4/17): Đã bật kích hoạt EE/MO tới Pin 18 Laser trong 2s, sau đó hạ về 0V.\n"
+                "3. IO6 (Chân 6/19): Đã bật tín hiệu Mở Tia (Emission Gate) tới Pin 19 Laser trong 2s.\n"
+                "4. IO7 (Chân 7/20): Đã kích xung tần số 50 kHz (Sync/PRR) tới Pin 20 Laser trong 2s.\n\n"
+                "Nếu nguồn laser đã cấp 5V chân 23 (Interlock), laser sẽ phát tia và tự ngắt an toàn!"
             )
         except Exception as e:
             self.log_message.emit(f"Lỗi khi ngắt test: {e}")
@@ -855,8 +860,8 @@ thông qua chip điều khiển Texas Instruments SN65HVD485E.
    • IO1: Chân 1 (IO1-) và Chân 14 (IO1+) [Có trở 100Ω]
    • IO2: Chân 2 (IO2-) và Chân 15 (IO2+) [Có trở 100Ω]
    • IO3: Chân 3 (IO3-) và Chân 16 (IO3+) [Có trở 100Ω]
-   • IO4: Chân 4 (IO4-) và Chân 17 (IO4+) [Có trở 100Ω]
-   • IO5: Chân 5 (IO5-) và Chân 18 (IO5+) [Không trở] -> Kênh chốt Latch Pin 9 Fiber Laser
+   • IO4: Chân 4 (IO4-) và Chân 17 (IO4+) [Có trở 100Ω] -> Kênh kích hoạt EE/MO Pin 18 Fiber Laser
+   • IO5: Chân 5 (IO5-) và Chân 18 (IO5+) [Không trở] -> Kênh xung Latch Pin 9 Fiber Laser (chỉ nháy ngắn)
    • IO6: Chân 6 (IO6-) và Chân 19 (IO6+) [Không trở] -> Kênh mở tia Emission Gate Pin 19
    • IO7: Chân 7 (IO7-) và Chân 20 (IO7+) [Không trở] -> Kênh xung Sync/PRR Pin 20
 
@@ -910,8 +915,9 @@ thông qua chip điều khiển Texas Instruments SN65HVD485E.
 1. MẠCH NGUỒN NUÔI & KHÓA AN TOÀN:
    -------------------------------------------------------------------------------------
    Cổng X7 Galvo (Pin 21 - DC +5V)  ----->  Nguồn Laser (Pin 23 - Emergency Stop / Interlock)
-   Cổng X7 Galvo (Pin 21 - DC +5V)  ----->  Nguồn Laser (Pin 18 - Main Diode Pump / MO)
    Cổng X7 Galvo (Pin 8 - GND Mass) ----->  Nguồn Laser (Pin 10, 14, 15, 24, 25 - GND)
+   (*) KHÔNG đấu cứng Pin 18 (EE/MO) lên +5V Pin 21 để tránh khóa khởi động (Startup Interlock),
+       bảo vệ tuổi thọ Seed Diode và cho phép Reset lỗi bằng phần mềm (kéo Pin 18 & 19 về 0V).
 
 2. CÀI ĐẶT CÔNG SUẤT (D0 - D7):
    -------------------------------------------------------------------------------------
@@ -919,9 +925,9 @@ thông qua chip điều khiển Texas Instruments SN65HVD485E.
    (*) Nối cả 8 chân lên +5V tương ứng mức công suất cực đại 100% (Mã nhị phân 0xFF = 255).
        Nếu muốn đổi công suất, có thể qua một bộ công tắc gạt DIP-Switch 8 vị trí.
 
-3. MẠCH ĐỆM CHUYỂN ĐỔI TÍN HIỆU VI SAI RS-485 SANG TTL (Dùng 3 IC MAX485 hoặc SN65HVD485):
+3. MẠCH ĐỆM CHUYỂN ĐỔI TÍN HIỆU VI SAI RS-485 SANG TTL (Dùng 4 IC MAX485 hoặc SN65HVD485):
    Cấp nguồn IC MAX485: Chân 8 (VCC) nối +5V (Pin 21 Galvo); Chân 5 (GND) nối Pin 8 Galvo.
-   Chân 2 (RE) và Chân 3 (DE) của cả 3 IC MAX485 nối xuống GND (Chế độ Thu Receiver).
+   Chân 2 (RE) và Chân 3 (DE) của cả 4 IC MAX485 nối xuống GND (Chế độ Thu Receiver).
    -------------------------------------------------------------------------------------
    [Tín hiệu MỞ TIA (Emission Gate)]
    Cổng X7 Galvo (Pin 19 - IO6+)  ----->  MAX485 #1 (Chân A)
@@ -933,17 +939,24 @@ thông qua chip điều khiển Texas Instruments SN65HVD485E.
    Cổng X7 Galvo (Pin 7  - IO7-)  ----->  MAX485 #2 (Chân B)
    MAX485 #2 Đầu ra TTL (Chân RO) ----->  Nguồn Laser (Pin 20 - Sync / Pulse Repetition)
 
-   [Tín hiệu CHỐT CÔNG SUẤT (Latch)]
+   [Tín hiệu CHỐT CÔNG SUẤT (Latch - Chỉ nháy 1 xung ngắn 0V->+5V->0V)]
    Cổng X7 Galvo (Pin 18 - IO5+)  ----->  MAX485 #3 (Chân A)
    Cổng X7 Galvo (Pin 5  - IO5-)  ----->  MAX485 #3 (Chân B)
    MAX485 #3 Đầu ra TTL (Chân RO) ----->  Nguồn Laser (Pin 9 - Latch Clock)
+
+   [Tín hiệu KÍCH HOẠT NGUỒN PHÁT (EE / Master Oscillator)]
+   Cổng X7 Galvo (Pin 17 - IO4+)  ----->  MAX485 #4 (Chân A)
+   Cổng X7 Galvo (Pin 4  - IO4-)  ----->  MAX485 #4 (Chân B)
+   MAX485 #4 Đầu ra TTL (Chân RO) ----->  Nguồn Laser (Pin 18 - EE / MO)
 
 ========================================================================================
 💡 LƯU Ý QUAN TRỌNG:
 - TUYỆT ĐỐI KHÔNG cắm cáp DB-25 thẳng từ Galvo X7 sang Nguồn Laser (Chân 10,11,23 trên Galvo
   là nguồn 12VDC, nếu cắm thẳng sẽ làm hỏng IC logic của Nguồn Laser).
-- Tín hiệu IO6 và IO7 tự động đồng bộ theo từng micro-giây với chuyển động của gương Galvo.
-- Khi bắt đầu bấm 'Khắc', phần mềm sẽ tự động gửi xung Latch kích hoạt công suất!
+- Chân 9 (Latch / IO5) CHỈ nháy xung ngắn (0V -> +5V -> 0V) lúc bắt đầu nạp công suất,
+  sau đó nằm yên ở mức 0V trong suốt quá trình phát tia.
+- Chân 18 (EE/MO / IO4) tự động bật +5V khi chạy máy và hạ về 0V khi dừng để reset cờ lỗi.
+- Tín hiệu IO4, IO6 và IO7 tự động đồng bộ theo từng chu trình khắc của gương Galvo.
 ========================================================================================
         """
         text.setText(schematic)

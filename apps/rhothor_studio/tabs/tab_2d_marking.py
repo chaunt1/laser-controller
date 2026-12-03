@@ -182,7 +182,7 @@ class Marking2DTab(QWidget):
         params_layout.addWidget(self.spin_pulse_width, 2, 3)
 
         # Hardware Mapping Label & Test Emission 1s Button
-        hw_info = QLabel("💡 <b>Sơ đồ chân Fiber Laser:</b> IO6 (Chân 6/19)=Mở Tia (Gate) | IO7 (Chân 7/20)=Tần số xung (Sync) | IO5 (Chân 5/18)=Chốt CS Pin 9")
+        hw_info = QLabel("💡 <b>Sơ đồ chân Fiber Laser (X7):</b> IO4 (4/17)=EE/MO Pin 18 | IO5 (5/18)=Xung Latch Pin 9 | IO6 (6/19)=Gate Pin 19 | IO7 (7/20)=Sync/PRR Pin 20")
         hw_info.setStyleSheet("color: #38bdf8; font-size: 11px;")
         params_layout.addWidget(hw_info, 3, 0, 1, 4)
 

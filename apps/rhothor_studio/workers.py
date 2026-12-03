@@ -75,9 +75,9 @@ class MarkWorker(QThread):
                     return
 
                 self.progress.emit(p, self.passes)
-                self.status_msg.emit(f"Đang khắc lượt {p}/{self.passes} (IO6: Gate ON, IO7: Sync 50kHz)...")
+                self.status_msg.emit(f"Đang khắc lượt {p}/{self.passes} (IO4: EE/MO ON, IO6: Gate ON, IO7: Sync 50kHz, IO5 Latch: 0V)...")
 
-                self.controller.list_open(1)
+                self.controller.list_open(1, enable_laser_io=True)
                 self.controller.set_speed(self.mark_speed, self.jump_speed)
                 if self.offset_x != 0.0 or self.offset_y != 0.0:
                     self.controller.set_offsets(self.offset_x, self.offset_y)
@@ -185,7 +185,7 @@ class FrameWorker(QThread):
             self.status_msg.emit("Tracing workpiece boundary frame (Laser OFF)...")
 
             while self._running:
-                self.controller.list_open(1)
+                self.controller.list_open(1, enable_laser_io=False)
                 self.controller.set_speed(mark_speed=self.speed, jump_speed=self.speed)
                 self.controller.jump_to(min_x, min_y)
                 self.controller.move_to(max_x, min_y)

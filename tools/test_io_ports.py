@@ -8,8 +8,8 @@ Sơ đồ 7 cặp chân trên cổng DB-25 X7:
   - IO1: Chân 1 (IO1-) và Chân 14 (IO1+) [Có trở 100Ω]
   - IO2: Chân 2 (IO2-) và Chân 15 (IO2+) [Có trở 100Ω]
   - IO3: Chân 3 (IO3-) và Chân 16 (IO3+) [Có trở 100Ω]
-  - IO4: Chân 4 (IO4-) và Chân 17 (IO4+) [Có trở 100Ω]
-  - IO5: Chân 5 (IO5-) và Chân 18 (IO5+) [Không trở] -> Kênh Chốt Công Suất Pin 9 (Latch)
+  - IO4: Chân 4 (IO4-) và Chân 17 (IO4+) [Có trở 100Ω] -> Kênh Kích Hoạt Nguồn Phát Pin 18 (EE/MO)
+  - IO5: Chân 5 (IO5-) và Chân 18 (IO5+) [Không trở] -> Kênh Xung Latch Pin 9 (0V->+5V->0V)
   - IO6: Chân 6 (IO6-) và Chân 19 (IO6+) [Không trở] -> Kênh Mở Tia Laser Pin 19 (Emission Gate)
   - IO7: Chân 7 (IO7-) và Chân 20 (IO7+) [Không trở] -> Kênh Tần Số Xung Pin 20 (Sync/PRR)
 
@@ -38,8 +38,8 @@ IO_PORTS = [
     {"port": 1, "pins": "1 / 14", "pos": 14, "neg": 1, "name": "IO1", "desc": "RS-485 vi sai (Trở 100Ω)"},
     {"port": 2, "pins": "2 / 15", "pos": 15, "neg": 2, "name": "IO2", "desc": "RS-485 vi sai (Trở 100Ω)"},
     {"port": 3, "pins": "3 / 16", "pos": 16, "neg": 3, "name": "IO3", "desc": "RS-485 vi sai (Trở 100Ω)"},
-    {"port": 4, "pins": "4 / 17", "pos": 17, "neg": 4, "name": "IO4", "desc": "RS-485 vi sai (Trở 100Ω)"},
-    {"port": 5, "pins": "5 / 18", "pos": 18, "neg": 5, "name": "IO5", "desc": "Chốt Công Suất Pin 9 (Latch) / Dao động 1"},
+    {"port": 4, "pins": "4 / 17", "pos": 17, "neg": 4, "name": "IO4", "desc": "Kích Hoạt Nguồn Phát Pin 18 (EE/MO) (Trở 100Ω)"},
+    {"port": 5, "pins": "5 / 18", "pos": 18, "neg": 5, "name": "IO5", "desc": "Xung Latch Pin 9 (0V->+5V->0V) / Dao động 1"},
     {"port": 6, "pins": "6 / 19", "pos": 19, "neg": 6, "name": "IO6", "desc": "Mở Tia Laser Pin 19 (Gate) / Dao động 2"},
     {"port": 7, "pins": "7 / 20", "pos": 20, "neg": 7, "name": "IO7", "desc": "Tần Số Xung Pin 20 (Sync/PRR) / Dao động 3"},
 ]
@@ -157,25 +157,27 @@ def main():
             galvo.set_all_io_ports(False)
             print("[+] Đã tắt hoàn toàn 7 cổng.")
         elif args.test_fiber_sync:
-            print("[*] BẮT ĐẦU TEST ĐỒNG BỘ 3 KÊNH NGUỒN FIBER LASER:")
-            print("    1. [Chốt Công Suất]: X7 Pin 18 (IO5+) & Pin 5 (IO5-) -> MAX485 #3 -> Laser Pin 9 (Latch)")
-            print("    2. [Mở Tia Laser] : X7 Pin 19 (IO6+) & Pin 6 (IO6-) -> MAX485 #1 -> Laser Pin 19 (Gate)")
-            print("    3. [Tần Số Xung]  : X7 Pin 20 (IO7+) & Pin 7 (IO7-) -> MAX485 #2 -> Laser Pin 20 (Sync/PRR)")
+            print("[*] BẮT ĐẦU TEST ĐỒNG BỘ 4 KÊNH NGUỒN FIBER LASER:")
+            print("    1. [Chốt Công Suất] : X7 Pin 18 (IO5+) & Pin 5 (IO5-) -> MAX485 #3 -> Laser Pin 9 (Chỉ nháy xung ngắn 0V->5V->0V)")
+            print("    2. [Kích Hoạt EE/MO]: X7 Pin 17 (IO4+) & Pin 4 (IO4-) -> MAX485 #4 -> Laser Pin 18 (EE/MO)")
+            print("    3. [Mở Tia Laser]   : X7 Pin 19 (IO6+) & Pin 6 (IO6-) -> MAX485 #1 -> Laser Pin 19 (Gate)")
+            print("    4. [Tần Số Xung]    : X7 Pin 20 (IO7+) & Pin 7 (IO7-) -> MAX485 #2 -> Laser Pin 20 (Sync/PRR)")
             print("-" * 78)
-            print("    ⚡ Bước 1: Phát xung Latch chốt công suất trên IO5 (Chân 5/18)...")
+            print("    ⚡ Bước 1: Phát xung Latch ngắn (0V->+5V->0V) trên IO5 (Chân 5/18)...")
             galvo.send_latch_pulse(pin_bit=4)
             time.sleep(0.1)
-            print("    ⚡ Bước 2: BẬT Mở Tia Gate (IO6) và Xung Sync 50kHz (IO7) trong 3.0 giây...")
+            print("    ⚡ Bước 2: BẬT EE/MO (IO4), Mở Tia Gate (IO6) và Xung Sync 50kHz (IO7) trong 3.0 giây (IO5 giữ 0V)...")
             galvo.set_laser_frequency(50.0, 3.0)
-            mask = (1 << 5) | (1 << 6)
-            galvo.set_io(value=mask, mask=mask)
+            active_mask = (1 << 3) | (1 << 5) | (1 << 6)
+            full_mask = active_mask | (1 << 4)
+            galvo.set_io(value=active_mask, mask=full_mask)
             for s in range(30, 0, -1):
                 sys.stdout.write(f"\r       Đang phát tia test: còn {s/10.0:4.1f}s... ")
                 sys.stdout.flush()
                 time.sleep(0.1)
-            galvo.set_io(value=0, mask=mask)
-            print("\n    [+] ĐÃ TẮT AN TOÀN toàn bộ ngõ ra laser.")
-            print("[+] Test đồng bộ 3 kênh Fiber Laser thành công!")
+            galvo.set_io(value=0, mask=full_mask)
+            print("\n    [+] ĐÃ TẮT AN TOÀN toàn bộ ngõ ra laser (IO4, IO5, IO6, IO7 về 0V).")
+            print("[+] Test đồng bộ 4 kênh Fiber Laser thành công!")
         elif args.port:
             p = IO_PORTS[args.port - 1]
             print(f"[*] Bật cố định cổng {p['name']} (Chân {p['pins']} - {p['desc']})...")
