@@ -67,6 +67,14 @@ class MarkWorker(QThread):
                 except Exception as e:
                     self.status_msg.emit(f"Cảnh báo Latch: {e}")
 
+            # Pre-enable Pin 18 (IO4 - EE/MO) at least 5-7 ms (using 10 ms) BEFORE Pin 19 (IO6 - Gate)
+            if hasattr(self.controller, "set_io"):
+                try:
+                    self.controller.set_io(value=(1 << 3), mask=(1 << 3) | (1 << 4))
+                    time.sleep(0.01)  # >= 5-7 ms required for Master Oscillator stabilization
+                except Exception:
+                    pass
+
             start_time = time.time()
 
             for p in range(1, self.passes + 1):

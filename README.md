@@ -1,16 +1,16 @@
 # Rhothor™ Laser Galvo Deflection Controller & SDK
 
 [![GitHub Release](https://img.shields.io/github/v/release/chaunt1/laser-controller?color=00d2ff&logo=github)](https://github.com/chaunt1/laser-controller/releases/latest)
-[![Windows Build](https://img.shields.io/badge/Windows%20App-RhothorStudio.exe%20(x64)-00c853?logo=windows)](https://github.com/chaunt1/laser-controller/releases/download/v1.2.4/RhothorStudio-v1.2.4-windows-x64.zip)
+[![Windows Build](https://img.shields.io/badge/Windows%20App-RhothorStudio.exe%20(x64)-00c853?logo=windows)](https://github.com/chaunt1/laser-controller/releases/download/v1.2.5/RhothorStudio-v1.2.5-windows-x64.zip)
 [![Publisher](https://img.shields.io/badge/Publisher-chaunt%20%3Cchaunt.dev%40gmail.com%3E-blue)](mailto:chaunt.dev@gmail.com)
 
 Dự án phần mềm điều khiển, chẩn đoán và phát triển ứng dụng cho hệ thống quét chùm tia laser **Newson Rhothor™ 2D & 3D** (hỗ trợ toàn diện mọi đầu galvo Newson Rhothor, tương thích LPKF Laser & Electronics).
 
 > [!TIP]
-> **TẢI VỀ ỨNG DỤNG BẢN WINDOWS (.EXE) SẴN DÙNG (v1.2.4)**:
-> * 🪟 **[Tải RhothorStudio-v1.2.4-windows-x64.zip](https://github.com/chaunt1/laser-controller/releases/download/v1.2.4/RhothorStudio-v1.2.4-windows-x64.zip)** - Chạy trực tiếp trên Windows 10/11 64-bit không cần cài đặt Python.
+> **TẢI VỀ ỨNG DỤNG BẢN WINDOWS (.EXE) SẴN DÙNG (v1.2.5)**:
+> * 🪟 **[Tải RhothorStudio-v1.2.5-windows-x64.zip](https://github.com/chaunt1/laser-controller/releases/download/v1.2.5/RhothorStudio-v1.2.5-windows-x64.zip)** - Chạy trực tiếp trên Windows 10/11 64-bit không cần cài đặt Python.
 > * **Đồng bộ phát tia 4 kênh Fiber Laser (Sơ đồ X7 -> DB-25):**
->   - **IO4 (Pin 4/17)** = EE/MO Pin 18 (Bật +5V khi chạy, hạ 0V khi dừng để reset lỗi & bảo vệ Seed Diode).
+>   - **IO4 (Pin 4/17)** = EE/MO Pin 18 (Bật +5V **trước tối thiểu 5–7 ms** so với Pin 19, hạ 0V sau khi tắt Gate để reset lỗi & bảo vệ Seed Diode).
 >   - **IO5 (Pin 5/18)** = Xung Latch Pin 9 (Chỉ nháy xung ngắn `0V -> +5V -> 0V` lúc setup công suất, giữ 0V khi phát tia).
 >   - **IO6 (Pin 6/19)** = Emission Gate Pin 19 | **IO7 (Pin 7/20)** = Sync/PRR 50kHz Pin 20.
 > * **Tự động nhận diện thiết bị linh hoạt (Flexible Hardware Auto-Discovery):** Tự động phát hiện bất kỳ đầu quét Newson Rhothor nào cắm qua USB (SN 4281, SN 5604 hay bất kỳ thiết bị mới nào) mà không bị kẹt lỗi `[5] Hardware not responding`.

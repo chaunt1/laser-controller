@@ -6,6 +6,7 @@ and features an Automated Sequential Step Tester (e.g. 1/14 -> 7/20 for 5s each)
 to test and verify physical RS-485/TTL signals with a multimeter or oscilloscope.
 """
 
+import time
 from typing import List, Dict, Any, Optional
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
@@ -800,10 +801,11 @@ class IOTriggerTab(QWidget):
             # Step 2: Set Oscillator 3 for IO7 (50 kHz)
             if hasattr(self.controller, "set_laser_frequency"):
                 self.controller.set_laser_frequency(50.0, 3.0)
-            # Step 3: Turn ON IO4 (Pin 4/17 -> Pin 18 EE/MO), then IO6 (Pin 6/19 -> Pin 19 Gate) and IO7 (Pin 7/20 -> Pin 20 Sync) for 2s
+            # Step 3: Turn ON IO4 (Pin 4/17 -> Pin 18 EE/MO) at least 5-7 ms (10 ms) BEFORE Pin 19 Gate
             # Keep IO5 (Pin 9 Latch) strictly LOW (0V)!
             ee_mask = (1 << 3)
             self.controller.set_io(value=ee_mask, mask=ee_mask | (1 << 4))
+            time.sleep(0.01)  # >= 5-7 ms Master Oscillator pre-enable delay
             active_mask = (1 << 3) | (1 << 5) | (1 << 6)  # IO4, IO6, IO7
             full_mask = active_mask | (1 << 4)            # IO4, IO5, IO6, IO7
             self.controller.set_io(value=active_mask, mask=full_mask)

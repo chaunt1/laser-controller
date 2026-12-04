@@ -30,7 +30,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self, serial: Optional[int] = None, name: str = "Rhothor", parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Rhothor Laser Studio v1.2.4 - Galvo Controller")
+        self.setWindowTitle("Rhothor Laser Studio v1.2.5 - Galvo Controller")
         self.resize(1340, 840)
         self.setMinimumSize(1024, 700)
 
@@ -149,7 +149,7 @@ class MainWindow(QMainWindow):
         # 1. Top Bar
         top_bar = QHBoxLayout()
 
-        brand_lbl = QLabel("⚡ RHOTHOR LASER STUDIO v1.2.4")
+        brand_lbl = QLabel("⚡ RHOTHOR LASER STUDIO v1.2.5")
         brand_lbl.setStyleSheet("font-size: 16px; font-weight: 900; color: #00d2ff; letter-spacing: 0.5px;")
         top_bar.addWidget(brand_lbl)
 
@@ -326,7 +326,7 @@ class MainWindow(QMainWindow):
             self.pill_status.setText(f"ONLINE: {self.controller.name} #{self.controller.serial_nr} ({mode})")
             if hasattr(self, "sub_lbl"):
                 self.sub_lbl.setText(f"{self.controller.name} #{self.controller.serial_nr} | Publisher: chaunt <chaunt.dev@gmail.com>")
-            self.setWindowTitle(f"Rhothor Laser Studio v1.2.4 - {self.controller.name} #{self.controller.serial_nr} Galvo Controller")
+            self.setWindowTitle(f"Rhothor Laser Studio v1.2.5 - {self.controller.name} #{self.controller.serial_nr} Galvo Controller")
             self.pill_status.setStyleSheet("""
                 background-color: rgba(0, 230, 118, 0.15);
                 color: #00e676;

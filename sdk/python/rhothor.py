@@ -841,7 +841,9 @@ class RhothorController:
         self.set_io(value=active_mask, mask=full_mask)
         time.sleep(duration_s)
 
-        # Step 4: Safely turn OFF IO4, IO5, IO6, IO7 (pulls both Pin 18 EE and Pin 19 EM LOW)
+        # Step 4: Safely turn OFF IO6 (Gate) & IO7 (Sync) first, then IO4 (EE/MO) (pulls both Pin 18 EE and Pin 19 EM LOW)
+        self.set_io(value=(1 << 3), mask=full_mask)
+        time.sleep(0.002)
         self.set_io(value=0, mask=full_mask)
 
     def list_close(self):
