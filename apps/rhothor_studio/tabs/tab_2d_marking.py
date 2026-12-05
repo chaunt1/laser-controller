@@ -163,11 +163,11 @@ class Marking2DTab(QWidget):
         self.btn_export_svg.clicked.connect(self.export_svg)
         params_layout.addWidget(self.btn_export_svg, 1, 2, 1, 2)
 
-        # Fiber Laser Frequency (PRR) on IO7 (Oscillator 3)
+        # Fiber Laser Frequency (PRR) on IO7 (Oscillator 3) - 100 kHz nominal for YLP-0.2-20-100-20-LPKF
         params_layout.addWidget(QLabel("Tần số xung Fiber (Sync/PRR IO7):"), 2, 0)
         self.spin_freq = QSpinBox()
-        self.spin_freq.setRange(10, 150)
-        self.spin_freq.setValue(50)
+        self.spin_freq.setRange(10, 200)
+        self.spin_freq.setValue(100)
         self.spin_freq.setSuffix(" kHz")
         self.spin_freq.valueChanged.connect(self._update_laser_frequency)
         params_layout.addWidget(self.spin_freq, 2, 1)
@@ -176,7 +176,7 @@ class Marking2DTab(QWidget):
         params_layout.addWidget(QLabel("Độ rộng xung (Pulse Width):"), 2, 2)
         self.spin_pulse_width = QDoubleSpinBox()
         self.spin_pulse_width.setRange(0.5, 20.0)
-        self.spin_pulse_width.setValue(3.0)
+        self.spin_pulse_width.setValue(5.0)
         self.spin_pulse_width.setSuffix(" µs")
         self.spin_pulse_width.valueChanged.connect(self._update_laser_frequency)
         params_layout.addWidget(self.spin_pulse_width, 2, 3)

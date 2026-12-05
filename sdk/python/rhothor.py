@@ -195,8 +195,8 @@ class RhothorController:
         self.current_laser_delays: Optional[Tuple[int, int]] = None
         self.current_matrix: Optional[Tuple[float, float, float, float]] = None
         self.current_offsets: Tuple[float, float, float] = (0.0, 0.0, 0.0)
-        # Default Oscillator 3 for Fiber Laser Sync/PRR on IO7 (50 kHz, 20 µs period, 5 µs pulse width)
-        self.current_oscillators: Dict[int, Tuple[float, float]] = {3: (20.0, 5.0)}
+        # Default Oscillator 3 for IPG YLP Fiber Laser Sync/PRR on IO7 (100 kHz, 10 µs period, 5 µs pulse width)
+        self.current_oscillators: Dict[int, Tuple[float, float]] = {3: (10.0, 5.0)}
         
         # Try native DLL if not explicitly in simulate mode
         if not simulate and sys.platform == "win32":
@@ -600,13 +600,16 @@ class RhothorController:
             # If rejected because no list buffer is open, execute inside a quick list transaction
             if not getattr(self, "_in_list", False):
                 try:
-                    self.list_open(1)
-                    res2 = self.native.dll.rtSetIO(ctypes.c_long(value), ctypes.c_long(mask))
-                    self.list_close()
-                    if res2 == ERR_OK:
-                        return
+                    self._in_list = True
+                    if self.native.dll.rtListOpen(ctypes.c_long(1)) == ERR_OK:
+                        res2 = self.native.dll.rtSetIO(ctypes.c_long(value), ctypes.c_long(mask))
+                        self.native.dll.rtListClose()
+                        if res2 == ERR_OK:
+                            return
                 except Exception:
                     pass
+                finally:
+                    self._in_list = False
             raise RhothorError(res, f"rtSetIO({value}, {mask})")
 
     def set_io_port(self, port_nr: int, state: bool):
@@ -812,37 +815,42 @@ class RhothorController:
         period_us = 1000.0 / frequency_khz
         self.set_oscillator(nr=3, period_us=period_us, pulse_width_us=pulse_width_us)
 
-    def test_laser_emission(self, duration_s: float = 1.0, frequency_khz: float = 50.0, pulse_width_us: float = 3.0):
+    def test_laser_emission(self, duration_s: float = 1.0, frequency_khz: float = 100.0, pulse_width_us: float = 5.0):
         """
-        Fires a brief continuous emission test sequence according to the 4-channel Fiber Laser pinout:
+        Fires a brief continuous emission test sequence for IPG YLP-0.2-20-100-20-LPKF:
         1. Emits a short Latch pulse (0V -> +5V -> 0V) on IO5 (Pin 5/18 -> Laser Pin 9) to lock power setting,
            then keeps IO5 at 0V.
-        2. Configures Oscillator 3 on IO7 (Pin 7/20 -> Laser Pin 20 Sync/PRR).
-        3. Drives IO4 (Pin 4/17 -> Laser Pin 18 EE/MO) HIGH to enable Master Oscillator,
-           then drives IO6 (Pin 6/19 -> Laser Pin 19 Gate) and IO7 HIGH for duration_s.
-        4. Turns all outputs (IO4, IO5, IO6, IO7) OFF (0V) safely.
+        2. Configures Oscillator 3 on IO7 (Pin 7/20 -> Laser Pin 20 Sync/PRR, default 100 kHz / 5 µs).
+        3. Drives IO4 (Pin 4/17 -> Laser Pin 18 EE/MO) HIGH and waits 10 ms (>= 5-7 ms MO startup).
+        4. Opens DSP command list and executes rtBurst(duration_us) so hardware GATE (IO6) and
+           Oscillator 3 PRR clock (IO7) both fire simultaneously in real time.
+        5. Turns OFF Gate/Sync first, then pulls IO4 (EE/MO) LOW (0V) safely.
         """
         import time
         # Step 1: Short Latch pulse on IO5 (0V -> +5V -> 0V)
         self.send_latch_pulse(pin_bit=4)
         time.sleep(0.01)
 
-        # Step 2: Configure PRR on Oscillator 3 (IO7)
+        # Step 2: Configure PRR on Oscillator 3 (IO7) - default 100 kHz for IPG YLP-0.2-20-100-20
         self.set_laser_frequency(frequency_khz, pulse_width_us)
 
-        # Step 3: Drive IO4 (EE/MO Pin 18) HIGH first, then IO6 (Gate Pin 19) and IO7 (Sync Pin 20) HIGH
-        # Keep IO5 (Latch Pin 9) strictly LOW (0V)
+        # Step 3: Drive IO4 (EE/MO Pin 18) HIGH at least 5-7 ms (10 ms) BEFORE Gate (IO6)
         ee_mask = (1 << 3)
+        full_mask = (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6)  # IO4, IO5, IO6, IO7
         self.set_io(value=ee_mask, mask=ee_mask | (1 << 4))
         time.sleep(0.01)
 
-        active_mask = (1 << 3) | (1 << 5) | (1 << 6)  # IO4, IO6, IO7
-        full_mask = active_mask | (1 << 4)            # IO4, IO5, IO6, IO7
-        self.set_io(value=active_mask, mask=full_mask)
-        time.sleep(duration_s)
+        # Step 4: Execute hardware burst inside DSP list so internal GATE + OSC3 (IO7) actually fire
+        duration_us = max(1000, int(duration_s * 1_000_000))
+        self.list_open(LIST_START, enable_laser_io=True)
+        self.jump_to(0.0, 0.0)
+        self.burst(duration_us)
+        self.list_close()
 
-        # Step 4: Safely turn OFF IO6 (Gate) & IO7 (Sync) first, then IO4 (EE/MO) (pulls both Pin 18 EE and Pin 19 EM LOW)
-        self.set_io(value=(1 << 3), mask=full_mask)
+        time.sleep(duration_s + 0.05)
+
+        # Step 5: Safely turn OFF IO6 (Gate) & IO7 (Sync) first, then IO4 (EE/MO)
+        self.set_io(value=ee_mask, mask=full_mask)
         time.sleep(0.002)
         self.set_io(value=0, mask=full_mask)
 

@@ -42,7 +42,7 @@ jobs:
       - name: Package Windows Release Archive
         shell: pwsh
         run: |
-          $Tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "v1.2.5" }
+          $Tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "v1.2.6" }
           $ReleaseFolder = "RhothorStudio-$Tag-windows-x64"
           New-Item -ItemType Directory -Force -Path $ReleaseFolder
           Copy-Item -Path "dist\RhothorStudio.exe" -Destination $ReleaseFolder
@@ -116,28 +116,28 @@ jobs:
         with:
           files: |
             RhothorStudio-*-windows-x64.zip
-          name: Release ${{ github.ref_name || 'v1.2.5' }}
+          name: Release ${{ github.ref_name || 'v1.2.6' }}
           draft: false
           prerelease: false
           generate_release_notes: true
           body: |
-            ## ⚡ Rhothor Laser Studio ${{ github.ref_name || 'v1.2.5' }}
+            ## ⚡ Rhothor Laser Studio ${{ github.ref_name || 'v1.2.6' }}
             
-            Phần mềm máy tính điều khiển và chẩn đoán đầu quét chùm tia laser **Newson Rhothor™ RT-CU** (hỗ trợ mọi model galvo Newson Rhothor).
+            Phần mềm máy tính điều khiển và chẩn đoán đầu quét chùm tia laser **Newson Rhothor™ RT-CU** (hỗ trợ mọi model galvo Newson Rhothor & nguồn **IPG YLP-0.2-20-100-20-LPKF**).
             **Publisher:** chaunt <chaunt.dev@gmail.com>
 
             ### 📦 Bản phát hành tải về (Windows):
-            * **`RhothorStudio-${{ github.ref_name || 'v1.2.5' }}-windows-x64.zip`**: Bản thực thi độc lập cho Windows 10 & 11 (64-bit).
+            * **`RhothorStudio-${{ github.ref_name || 'v1.2.6' }}-windows-x64.zip`**: Bản thực thi độc lập cho Windows 10 & 11 (64-bit).
               - Không cần cài Python hay bất kỳ thư viện ngoài nào.
               - Mặc định tuyệt đối thư viện driver chuẩn `v7.3/v7.5 LPKF Legacy Native` (`rhothor.dll`).
               - Đã giải quyết triệt để lỗi DSP buffer `rtListOpen` [13] và tự động ép trần an toàn tốc độ `rtSetJumpSpeed` theo `MaxSpeed`.
               - Chỉ cần giải nén và nhấp đúp file **`RhothorStudio.exe`** để chạy ngay.
 
-            ### 🚀 Tính năng mới trong bản phát hành v1.2.5:
-            1. **Chuẩn Hóa Trễ Tiền Kích Hoạt Pin 18 (EE/MO) Trước Pin 19 (EM/Gate) >= 5–7 ms**:
-               - Đảm bảo **IO4 (Pin 17/4 -> Laser Pin 18 EE/MO)** luôn được kéo lên `HIGH (+5V)` **trước tối thiểu 10 ms** (>= 5–7 ms theo chuẩn nguồn Fiber Laser) so với **IO6 (Pin 19 EM/Gate)** và **IO7 (Pin 20 Sync)** trong tất cả chế độ: Khắc Laser (`MarkWorker`), Test 4 Kênh (`Tab I/O`), Test Emission 1s (`SDK`), và CLI `test_io_ports.py`.
-               - Khi ngắt tia, ngắt `IO6 (Gate)` & `IO7 (Sync)` trước rồi hạ `IO4 (EE/MO)` về `0V`.
-            2. **Kế Thừa Đầy Đủ Từ v1.2.4**:
-               - Chân 9 Latch (`IO5`) chỉ nháy 1 xung ngắn `0V -> +5V -> 0V`, giữ `0V` suốt quá trình phát tia.
-               - Tự động nhận diện thiết bị USB linh hoạt (`rtGetFreeDevList` + Auto-Fallback).
+            ### 🚀 Tính năng mới trong bản phát hành v1.2.6 (Chuẩn Nguồn IPG YLP-0.2-20-100-20-LPKF):
+            1. **Kích Hoạt Đúng Cổng Gate & Xung PRR Qua DSP `rtBurst` (Sửa lỗi nguồn YLP không phát tia khi test)**:
+               - Theo tài liệu Newson Rhothor, `IO6` (`OUT * Gate`) và `IO7` (`OUT * Gate * OSC3`) chỉ xuất tín hiệu Gate & chuỗi xung Oscillator 3 khi **DSP `GATE` thực sự ON** (`rtBurst` / `rtLineTo`).
+               - Các chế độ **Test Emission 1s**, **Test 4 Kênh** và `test_io_ports.py --test-fiber-sync` nay mở lệnh DSP `list_open` + `burst` để xuất **chuỗi xung vuông PRR thật** ra Pin 20 thay vì mức DC tĩnh.
+            2. **Chuẩn Tần Số PRR Định Danh `100 kHz` (10 µs chu kỳ / 5 µs độ rộng xung) Cho `YLP-0.2-20-100-20-LPKF`**:
+               - Chuyển mặc định Oscillator 3 từ 50 kHz sang **100 kHz** (50% duty cycle) đúng thông số `YLP-0.2-20-100-20-LPKF` (20W, 0.2mJ, 20ns, 100kHz).
+            3. **Sửa lỗi `set_io()` fallback làm bật nhầm cấu hình ngoài danh sách**.
                - Chế độ Test tự động tuần tự 7 cặp chân (Auto Step Tester 1/14 -> 7/20), bộ đọc bản vẽ CAD toàn năng (.DXF, .SVG, .AI, .PLT, .LBRN, .EZD) và khắc ảnh chân dung Shading.

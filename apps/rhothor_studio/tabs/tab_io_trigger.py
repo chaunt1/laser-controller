@@ -798,20 +798,22 @@ class IOTriggerTab(QWidget):
             # Step 1: Short Latch pulse (0V -> +5V -> 0V) on IO5 (Pin 5/18) -> Laser Pin 9
             self.controller.send_latch_pulse(pin_bit=4)
             self.log_message.emit("1. Đã phát xung Latch ngắn (0V->+5V->0V) trên IO5 (Pin 5/18 -> Pin 9 Laser), sau đó hạ về 0V.")
-            # Step 2: Set Oscillator 3 for IO7 (50 kHz)
+            # Step 2: Set Oscillator 3 for IO7 (100 kHz, 5 µs for IPG YLP-0.2-20-100-20-LPKF)
             if hasattr(self.controller, "set_laser_frequency"):
-                self.controller.set_laser_frequency(50.0, 3.0)
+                self.controller.set_laser_frequency(100.0, 5.0)
             # Step 3: Turn ON IO4 (Pin 4/17 -> Pin 18 EE/MO) at least 5-7 ms (10 ms) BEFORE Pin 19 Gate
             # Keep IO5 (Pin 9 Latch) strictly LOW (0V)!
             ee_mask = (1 << 3)
             self.controller.set_io(value=ee_mask, mask=ee_mask | (1 << 4))
             time.sleep(0.01)  # >= 5-7 ms Master Oscillator pre-enable delay
-            active_mask = (1 << 3) | (1 << 5) | (1 << 6)  # IO4, IO6, IO7
-            full_mask = active_mask | (1 << 4)            # IO4, IO5, IO6, IO7
-            self.controller.set_io(value=active_mask, mask=full_mask)
+            # Open DSP list and run hardware burst so internal GATE (IO6) + OSC3 100kHz (IO7) actually fire
+            self.controller.list_open(1, enable_laser_io=True)
+            self.controller.jump_to(0.0, 0.0)
+            self.controller.burst(2_000_000)  # 2.0 seconds hardware gate + 100 kHz PRR
+            self.controller.list_close()
             self.btn_test_3ch.setEnabled(False)
-            self.btn_test_3ch.setText("⏳ ĐANG PHÁT TIA TEST (2s)...")
-            self.log_message.emit("2. Đang BẬT IO4 (EE/MO Pin 18), IO6 (Gate Pin 19) và IO7 (Sync 50kHz Pin 20) trong 2.0s (IO5 giữ 0V)...")
+            self.btn_test_3ch.setText("⏳ ĐANG PHÁT TIA TEST (2s @ 100kHz)...")
+            self.log_message.emit("2. Đang BẬT IO4 (EE/MO Pin 18), DSP Gate IO6 (Pin 19) và OSC3 100kHz IO7 (Pin 20) trong 2.0s (IO5 giữ 0V)...")
 
             # Use single shot timer to turn off after 2s without blocking GUI
             QTimer.singleShot(2000, self._on_finish_fiber_test)
