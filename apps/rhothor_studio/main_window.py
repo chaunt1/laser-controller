@@ -30,7 +30,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self, serial: Optional[int] = None, name: str = "Rhothor", parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Rhothor Laser Studio v1.2.6 - Galvo Controller")
+        self.setWindowTitle("Rhothor Laser Studio v1.2.7 - Galvo Controller")
         self.resize(1340, 840)
         self.setMinimumSize(1024, 700)
 
@@ -149,7 +149,7 @@ class MainWindow(QMainWindow):
         # 1. Top Bar
         top_bar = QHBoxLayout()
 
-        brand_lbl = QLabel("⚡ RHOTHOR LASER STUDIO v1.2.6")
+        brand_lbl = QLabel("⚡ RHOTHOR LASER STUDIO v1.2.7")
         brand_lbl.setStyleSheet("font-size: 16px; font-weight: 900; color: #00d2ff; letter-spacing: 0.5px;")
         top_bar.addWidget(brand_lbl)
 
@@ -319,14 +319,19 @@ class MainWindow(QMainWindow):
         self.tab_conn.connection_changed.connect(self._update_status_pill)
         self.tab_conn.log_message.connect(self.log)
 
-        self.log("Rhothor Laser Studio initialized. Ready for operations.")
+        if self.controller.simulate and os.name == "nt":
+            errs = getattr(getattr(self.controller, "native", None), "load_errors", [])
+            err_detail = f" ({errs[0]})" if errs else ""
+            self.log(f"⚠️ CẢNH BÁO: Không nạp được rhothor.dll{err_detail}. Đang chạy ở chế độ MÔ PHỎNG (SIMULATION) - sẽ KHÔNG điều khiển phần cứng thật!")
+        else:
+            self.log("Rhothor Laser Studio initialized. Ready for operations.")
 
     def _update_status_pill(self, is_connected: bool, mode: str):
         if is_connected:
             self.pill_status.setText(f"ONLINE: {self.controller.name} #{self.controller.serial_nr} ({mode})")
             if hasattr(self, "sub_lbl"):
                 self.sub_lbl.setText(f"{self.controller.name} #{self.controller.serial_nr} | Publisher: chaunt <chaunt.dev@gmail.com>")
-            self.setWindowTitle(f"Rhothor Laser Studio v1.2.6 - {self.controller.name} #{self.controller.serial_nr} Galvo Controller")
+            self.setWindowTitle(f"Rhothor Laser Studio v1.2.7 - {self.controller.name} #{self.controller.serial_nr} Galvo Controller")
             self.pill_status.setStyleSheet("""
                 background-color: rgba(0, 230, 118, 0.15);
                 color: #00e676;

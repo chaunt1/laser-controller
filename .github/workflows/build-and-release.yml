@@ -42,7 +42,7 @@ jobs:
       - name: Package Windows Release Archive
         shell: pwsh
         run: |
-          $Tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "v1.2.6" }
+          $Tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "v1.2.7" }
           $ReleaseFolder = "RhothorStudio-$Tag-windows-x64"
           New-Item -ItemType Directory -Force -Path $ReleaseFolder
           Copy-Item -Path "dist\RhothorStudio.exe" -Destination $ReleaseFolder
@@ -53,6 +53,7 @@ jobs:
           Copy-Item -Recurse -Force -Path "docs" -Destination "$ReleaseFolder\docs"
           Copy-Item -Recurse -Force -Path "examples" -Destination "$ReleaseFolder\examples"
           Copy-Item -Recurse -Force -Path "tools" -Destination "$ReleaseFolder\tools"
+          if (Test-Path "vendor\driver") { Copy-Item -Recurse -Force -Path "vendor\driver" -Destination "$ReleaseFolder\driver" }
           Compress-Archive -Path $ReleaseFolder -DestinationPath "RhothorStudio-$Tag-windows-x64.zip" -Force
 
       - name: Upload Windows Artifact
@@ -116,18 +117,20 @@ jobs:
         with:
           files: |
             RhothorStudio-*-windows-x64.zip
-          name: Release ${{ github.ref_name || 'v1.2.6' }}
+          name: Release ${{ github.ref_name || 'v1.2.7' }}
           draft: false
           prerelease: false
           generate_release_notes: true
           body: |
-            ## ⚡ Rhothor Laser Studio ${{ github.ref_name || 'v1.2.6' }}
+            ## ⚡ Rhothor Laser Studio ${{ github.ref_name || 'v1.2.7' }}
             
             Phần mềm máy tính điều khiển và chẩn đoán đầu quét chùm tia laser **Newson Rhothor™ RT-CU** (hỗ trợ mọi model galvo Newson Rhothor & nguồn **IPG YLP-0.2-20-100-20-LPKF**).
             **Publisher:** chaunt <chaunt.dev@gmail.com>
 
             ### 📦 Bản phát hành tải về (Windows):
-            * **`RhothorStudio-${{ github.ref_name || 'v1.2.6' }}-windows-x64.zip`**: Bản thực thi độc lập cho Windows 10 & 11 (64-bit).
+            * **`RhothorStudio-${{ github.ref_name || 'v1.2.7' }}-windows-x64.zip`**: Bản thực thi độc lập cho Windows 10 & 11 (64-bit).
+              - Đã đóng gói sẵn thư mục **`driver/`** (WinUSB Driver cho Newson Rhothor 64-bit/32-bit) để cài đặt nhanh trên máy tính Windows 10 mới.
+              - Bổ sung `os.add_dll_directory()` cho Python 3.11 trên Windows 10 và hiển thị cảnh báo rõ ràng nếu `rhothor.dll` không nạp được (tránh chạy nhầm chế độ Simulation mà không biết).
               - Không cần cài Python hay bất kỳ thư viện ngoài nào.
               - Mặc định tuyệt đối thư viện driver chuẩn `v7.3/v7.5 LPKF Legacy Native` (`rhothor.dll`).
               - Đã giải quyết triệt để lỗi DSP buffer `rtListOpen` [13] và tự động ép trần an toàn tốc độ `rtSetJumpSpeed` theo `MaxSpeed`.

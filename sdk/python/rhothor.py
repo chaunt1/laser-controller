@@ -38,6 +38,7 @@ class RhothorNative:
         self.dll = None
         self.is_loaded = False
         self.loaded_path = None
+        self.load_errors: List[str] = []
         self.version_type = "v7.3/v7.5 (LPKF Legacy)"
         
         if sys.platform == "win32":
@@ -51,6 +52,15 @@ class RhothorNative:
             base_dir = os.path.dirname(os.path.abspath(__file__))
             is_64bit = sys.maxsize > 2**32
             arch_dir = "x64" if is_64bit else "x86"
+
+            # Register DLL search directories for Python 3.8+ on Windows 10/11
+            if hasattr(os, "add_dll_directory"):
+                for d in [app_dir, meipass, os.path.join(app_dir, "sdk", "lib", arch_dir) if app_dir else "", os.path.join(base_dir, "..", "lib", arch_dir)]:
+                    if d and os.path.isdir(d):
+                        try:
+                            os.add_dll_directory(d)
+                        except Exception:
+                            pass
 
             # Strictly prioritize genuine v7.3/v7.5 legacy DLLs
             if app_dir:
@@ -85,7 +95,9 @@ class RhothorNative:
                             fallback_dll = temp_dll
                             fallback_path = path
                     except Exception as e:
-                        print(f"Warning: Failed to load {path}: {e}")
+                        err_msg = f"{path}: {e}"
+                        self.load_errors.append(err_msg)
+                        print(f"Warning: Failed to load {err_msg}")
             
             if v7_dll is not None:
                 self.dll = v7_dll
